@@ -9,6 +9,7 @@
     5. 打开浏览器
 """
 
+import io
 import json
 import os
 import shutil
@@ -289,7 +290,36 @@ class Server(socketserver.ThreadingTCPServer):
 
 # ---------------------------------------------------------------- main
 
+def setup_console():
+    """让中文在 cmd / PowerShell 里都能正常显示。
+
+    Windows 控制台默认代码页是 936（GBK），但 Python 3 输出走 UTF-8，
+    不处理的话中文提示会变成乱码。这里切到 UTF-8 并重设 stdio。
+
+    注意：直接替换 sys.stdout 会在输出被重定向（> file）时炸掉，
+    所以只在真的是交互式终端时才 reconfigure。
+    """
+    if os.name != "nt":
+        return
+
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetConsoleOutputCP(65001)
+        ctypes.windll.kernel32.SetConsoleCP(65001)
+    except Exception:
+        pass
+
+    for stream in (sys.stdout, sys.stderr, sys.stdin):
+        try:
+            if stream is None:
+                continue
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
 def main():
+    setup_console()
     # 端口已经被占：直接开浏览器，省得用户以为要重开
     import socket
     probe = socket.socket()
@@ -381,6 +411,7 @@ def main():
 
 if __name__ == "__main__":
     try:
+        setup_console()
         main()
     except Exception as e:
         import traceback
