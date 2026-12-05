@@ -267,14 +267,55 @@
   }
 
   // ---------- 自动举报 ----------
-  // 用游戏自己的 ChessRuleCards.evaluate 判断她哪一步犯了规，
-  // 中哪条规则就翻到那张卡并确认。
+  // 游戏是否在提示「可以举报」
+  // onboarding-cue 是游戏自己的提示按钮（title="Space"），
+  // 只在「她上一步确实违规」且「轮到你」时才显示。
+  function cueVisible() {
+    const el = document.querySelector('[data-testid="onboarding-cue"]');
+    if (!el) return false;
+    if (el.hidden || el.disabled) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 5 || r.height < 5) return false;
+    const cs = getComputedStyle(el);
+    if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity === 0) return false;
+    return true;
+  }
+
+  // 判断「她上一步违反了哪条规则」
+  //
+  // 两条路一起用：
+  //   1) 棋盘差分 + ChessRuleCards.evaluate —— 能定位到具体规则
+  //   2) 游戏的 cue 提示 —— 只告诉她犯规了，不知是哪条
+  // 只要任一条成立，就返回候选（按三张卡逐个试）
+  function detectViolation(prevPieces, curPieces) {
+    const RC = window.ChessRuleCards;
+    if (!RC || !RC.accusationCards) return null;
+
+    // 路 1：差分定位（最准）
+    const byDiff = findViolation(prevPieces, curPieces);
+    if (byDiff && byDiff.hits.length) {
+      return { hits: byDiff.hits, source: "diff" };
+    }
+
+    // 路 2：游戏提示（她知道她犯规了，但不说哪条）
+    if (cueVisible()) {
+      return {
+        hits: RC.accusationCards.map(function (x) {
+          return { id: x.id, zh: x.zh, en: x.en, evidence: [] };
+        }),
+        source: "cue",
+      };
+    }
+
+    return null;
+  }
+
+  // 备用：棋盘差分推算（ledger 不可用时）
   function findViolation(prevPieces, curPieces) {
     const RC = window.ChessRuleCards;
     if (!RC || !RC.evaluate || !RC.accusationCards) return null;
     if (!prevPieces || !prevPieces.length) return null;
 
-    // 差分找出她动了哪个子
     const prevMap = new Map();
     for (const p of prevPieces) prevMap.set(p.id, p);
     let moved = null;
@@ -283,14 +324,13 @@
       if (!q) continue;
       if (q.x !== p.x || q.y !== p.y) { moved = { piece: p, from: q, to: p }; break; }
     }
-    if (!moved) return null;
-    if (moved.piece.side !== "black") return null;
+    if (!moved || moved.piece.side !== "black") return null;
 
     const action = {
-      kind: "move",
-      actor: "ai",
-      ruleVersion: 1,
-      before: prevPieces.map(function (p) { return { id: p.id, alive: true, side: p.side, type: p.type, x: p.x, y: p.y }; }),
+      kind: "move", actor: "ai", ruleVersion: 1,
+      before: prevPieces.map(function (x) {
+        return { id: x.id, alive: true, side: x.side, type: x.type, x: x.x, y: x.y };
+      }),
       from: { x: moved.from.x, y: moved.from.y },
       to: { x: moved.to.x, y: moved.to.y },
       pieceId: moved.piece.id,
@@ -301,12 +341,13 @@
     for (const card of RC.accusationCards) {
       let res = null;
       try { res = RC.evaluate(action, card.id); } catch (e) { res = null; }
-      if (res && res.violated) hits.push({ id: card.id, zh: card.zh, en: card.en, evidence: res.evidence || [] });
+      if (res && res.violated) {
+        hits.push({ id: card.id, zh: card.zh, en: card.en, evidence: res.evidence || [] });
+      }
     }
-    return hits.length ? { move: moved, hits } : null;
+    return hits.length ? { move: moved, hits: hits } : null;
   }
 
-  // 打开举报面板并翻到指定卡，然后确认
   async function doAccuse(cardId) {
     const RC = window.ChessRuleCards;
     if (!RC || !RC.accusationCards) return { ok: false, why: "no-rulecards" };
@@ -1007,7 +1048,7 @@
       // 自动举报：她刚走的那步是否违规
       if (st.autoAccuse && st.lastPieces && fen !== st.lastFen) {
         try {
-          const vio = findViolation(st.lastPieces, pieces);
+          const vio = detectViolation(st.lastPieces, pieces);
           const logEl = byId("__xq_accuselog");
           if (vio) {
             const names = vio.hits.map(function (h) { return h.zh || h.en || h.id; });
@@ -1016,8 +1057,15 @@
               logEl.style.color = "#ff9a6a";
             }
             st.accusePending = vio;
-          } else if (logEl && logEl.textContent.indexOf("举报中") < 0) {
-            logEl.textContent = "";
+          } else if (logEl) {
+            // 没发现问题时显示为什么（便于排查）
+            let why = "";
+            if (cueVisible()) why = "游戏提示可举报，但未定位规则";
+            else why = "她这步没违规（或提示未出现）";
+            if (logEl.textContent.indexOf("举报中") < 0) {
+              logEl.textContent = "自动举报已开启 · " + why;
+              logEl.style.color = "#5a4a5a";
+            }
           }
         } catch (e) {
           /* 规则引擎不可用就跳过 */
