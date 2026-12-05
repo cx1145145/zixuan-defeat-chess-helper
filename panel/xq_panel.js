@@ -565,6 +565,7 @@
     <span id="__xq_state">启动中…</span>
     <span class="eng" id="__xq_timing"></span>
   </div>
+  <div id="__xq_diag" style="font-size:8px;color:#3a2a3a;margin-top:2px;cursor:pointer" title="点击复制诊断信息"></div>
 </div>
 `;
 
@@ -934,6 +935,7 @@
     }
 
     st.busy = true;
+    st.busySince = Date.now();
     st.runToken = (st.runToken || 0) + 1;
     const myToken = st.runToken;
     // 每轮都重置看门狗：超过 MS+8s 还没结束就强制解锁
@@ -1127,6 +1129,9 @@
       const timingEl = byId("__xq_timing");
       if (timingEl) timingEl.textContent = dt + "ms / 深度 " + (lastDepth || "?");
 
+      st.rounds = (st.rounds || 0) + 1;
+      st.lastOkAt = Date.now();
+      st.busySince = null;
       st.lastFen = fen;
       st.lastPieces = pieces;
       st.lastMaterial = mat;
@@ -1165,6 +1170,7 @@
       if (st.runToken === myToken) {
         clearTimeout(st.watchdog);
         st.busy = false;
+        st.busySince = null;
         if (st.deepenPending) {
           st.deepenPending = false;
           st.pendingAgain = false;
@@ -1310,4 +1316,43 @@
     }
   }
   setInterval(selfHeal, 2000);
+
+  // ---------- 诊断显示 ----------
+  function updateDiag() {
+    const el = byId("__xq_diag");
+    if (!el) return;
+    const round = st.rounds || 0;
+    const last = st.lastOkAt ? Math.round((Date.now() - st.lastOkAt) / 1000) + "s前" : "从未";
+    el.textContent = "轮次 " + round + " · 上次成功 " + last
+      + (st.busy ? " · ⏳" : "");
+    el.style.color = st.busy && st.busySince && (Date.now() - st.busySince > 5000)
+      ? "#ff8a6a" : "#3a2a3a";
+  }
+  setInterval(updateDiag, 800);
+
+  const diagEl = byId("__xq_diag");
+  if (diagEl) {
+    diagEl.onclick = function () {
+      const info = {
+        busy: st.busy,
+        busyFor: st.busySince ? Math.round((Date.now() - st.busySince) / 1000) + "s" : null,
+        rounds: st.rounds,
+        lastFen: (st.lastFen || "").slice(0, 40),
+        polls: st.polls,
+        autoAccuse: st.autoAccuse,
+        manualTurn: st.manualTurn,
+        lines: (st.lines || []).length,
+        cells: document.querySelectorAll('[data-testid^="cell-"]').length,
+        url: location.href,
+      };
+      const txt = JSON.stringify(info, null, 2);
+      try {
+        navigator.clipboard.writeText(txt);
+        diagEl.textContent = "已复制到剪贴板";
+      } catch (e) {
+        prompt("诊断信息：", txt);
+      }
+      setTimeout(updateDiag, 1500);
+    };
+  }
 })();
