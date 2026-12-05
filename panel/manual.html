@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>象棋助手 · 手动摆局</title>
+<style>
+  :root { --gold:#d6ac62; --bg:#1a1120; --panel:#241730; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:#eee; font-family:"Microsoft JhengHei",system-ui,sans-serif; }
+  .wrap { display:flex; gap:20px; padding:18px; align-items:flex-start; flex-wrap:wrap; }
+  .boardbox { position:relative; }
+  canvas { display:block; border-radius:10px; box-shadow:0 10px 40px rgba(0,0,0,.6); cursor:pointer; }
+  .side { width:330px; }
+  h1 { font-size:15px; color:var(--gold); margin:0 0 10px; letter-spacing:2px; font-weight:600; }
+  .big { font-size:34px; font-weight:800; color:#7CFC9A; line-height:1.1; }
+  .cn { font-size:22px; font-weight:700; color:#ffd766; margin-top:2px; }
+  .score { font-size:12px; color:#a99ab0; margin-top:6px; }
+  .pv { font-size:11px; color:#7a6a7a; margin-top:8px; word-break:break-all; min-height:34px; }
+  .row { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  button { background:#3d2a48; color:#f0e0f0; border:0; border-radius:6px; padding:8px 12px;
+           font-size:13px; cursor:pointer; font-family:inherit; }
+  button:hover { background:#553a63; }
+  button.primary { background:#4d2a3e; color:#7CFC9A; font-weight:700; }
+  .pal { display:flex; gap:4px; margin-top:12px; flex-wrap:wrap; }
+  .pal button { width:46px; height:46px; border-radius:50%; font-size:19px; font-weight:700;
+                background:#f2e2c0; color:#b02010; border:2px solid #b03020; padding:0; }
+  .pal button.black { background:#d8c8a8; color:#1a1010; border-color:#302020; }
+  .pal button.empty { background:#333; color:#888; border-color:#555; }
+  .pal button.sel { outline:3px solid #7CFC9A; }
+  .stat { font-size:11px; color:#6a5a6a; margin-top:10px; }
+  .log { font-size:11px; color:#9fd8a0; margin-top:10px; height:130px; overflow:auto;
+         background:#120c18; border-radius:6px; padding:8px; line-height:1.7; }
+  label { font-size:12px; color:#c8b8c8; display:flex; align-items:center; gap:6px; margin-top:10px; }
+  input[type=range] { width:100%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="boardbox"><canvas id="cv" width="620" height="690"></canvas></div>
+  <div class="side">
+    <h1>象棋助手 · 皮卡鱼引擎</h1>
+    <div class="big" id="mv">—</div>
+    <div class="cn" id="cn"></div>
+    <div class="score" id="sc"></div>
+    <div class="pv" id="pv"></div>
+
+    <label>思考时间 <span id="mslab">1500</span> ms
+      <input type="range" id="ms" min="300" max="6000" step="100" value="1500">
+    </label>
+
+    <div class="row">
+      <button class="primary" id="go">分析</button>
+      <button id="apply">照这个走</button>
+      <button id="undo">撤销</button>
+      <button id="reset">开局</button>
+      <button id="clear">清空</button>
+    </div>
+
+    <div class="pal" id="pal"></div>
+    <div class="stat" id="stat">就绪</div>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script src="manual.js"></script>
+</body>
+</html>

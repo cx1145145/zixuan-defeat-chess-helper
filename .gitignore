@@ -1,0 +1,29 @@
+# 引擎（自己跑 setup_engine.py 下载，不进仓库）
+engine/
+
+# 解包缓存（含游戏资产，绝不能提交）
+.cache/
+
+# 用户自己的游戏路径
+settings.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+
+# 测试与临时
+_test_unpack.py
+_verify.mjs
+_out.txt
+*.log
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
