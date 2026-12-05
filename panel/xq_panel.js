@@ -917,11 +917,34 @@
     if (st.busy) {
       if (deep) st.deepenPending = true;
       st.pendingAgain = true;
+      // 强制打断：abort 之后 finally 会复位 busy，再把待办排上
       if (st.abortCurrent) { try { st.abortCurrent.abort(); } catch (e) {} }
+      // 看门狗：如果 1.2 秒后还是 busy（说明 abort 没生效），强制复位重来
+      clearTimeout(st.watchdog);
+      st.watchdog = setTimeout(function () {
+        if (st.busy) {
+          st.busy = false;
+          st.abortCurrent = null;
+          st.pendingAgain = false;
+          st.deepenPending = false;
+          run();
+        }
+      }, 1200);
       return;
     }
 
     st.busy = true;
+    st.runToken = (st.runToken || 0) + 1;
+    const myToken = st.runToken;
+    // 每轮都重置看门狗：超过 MS+8s 还没结束就强制解锁
+    clearTimeout(st.watchdog);
+    st.watchdog = setTimeout(function () {
+      if (st.busy && st.runToken === myToken) {
+        st.busy = false;
+        const se = byId("__xq_state");
+        if (se) se.textContent = "超时，点重算";
+      }
+    }, (deep ? CFG.deepMs : CFG.movetime) + 8000);
     setDot("busy");
     const t0 = performance.now();
     try {
@@ -1138,14 +1161,18 @@
       }
       setDot("");
     } finally {
-      st.busy = false;
-      if (st.deepenPending) {
-        st.deepenPending = false;
-        st.pendingAgain = false;
-        setTimeout(() => { if (!st.busy) run(true); }, 30);
-      } else if (st.pendingAgain) {
-        st.pendingAgain = false;
-        setTimeout(() => { if (!st.busy) run(); }, 30);
+      // 只有「我这一轮」还是最新时才复位 —— 防止旧请求把新一轮的状态盖掉
+      if (st.runToken === myToken) {
+        clearTimeout(st.watchdog);
+        st.busy = false;
+        if (st.deepenPending) {
+          st.deepenPending = false;
+          st.pendingAgain = false;
+          setTimeout(() => { if (!st.busy) run(true); }, 30);
+        } else if (st.pendingAgain) {
+          st.pendingAgain = false;
+          setTimeout(() => { if (!st.busy) run(); }, 30);
+        }
       }
     }
   }
@@ -1226,7 +1253,21 @@
   });
 
   const nowBtn = byId("__xq_now");
-  if (nowBtn) nowBtn.onclick = () => { st.lastFen = ""; st.lastMaterial = null; st.selAlt = 0; run(); };
+  if (nowBtn) nowBtn.onclick = () => {
+    // 硬复位：不管当前卡在哪，都强制重来
+    st.lastFen = "";
+    st.lastMaterial = null;
+    st.selAlt = 0;
+    st.pendingAgain = false;
+    st.deepenPending = false;
+    clearTimeout(st.watchdog);
+    if (st.abortCurrent) { try { st.abortCurrent.abort(); } catch (e) {} }
+    st.abortCurrent = null;
+    st.busy = false;
+    const se = byId("__xq_state");
+    if (se) se.textContent = "重新计算…";
+    setTimeout(function () { run(); }, 30);
+  };
 
   const deepBtn = byId("__xq_deep");
   if (deepBtn) deepBtn.onclick = () => { st.selAlt = 0; run(true); };
@@ -1238,4 +1279,35 @@
     autoBtn.style.color = st.auto ? "#7CFC9A" : "#8a7a8a";
     if (st.auto) run();
   };
+
+  // ---------- 自愈：面板被移除时自动重建 ----------
+  // 游戏有些操作会 location.reload()（比如「重置進度」），
+  // 或者重新渲染 body，把注入的 DOM 清掉。
+  // 这里定时确认面板还在，不在就重建自己。
+  function selfHeal() {
+    if (!document.getElementById("__XQ_PANEL__")) {
+      // 面板没了：清掉残留状态，让脚本重新跑一遍
+      try { delete window.__XQ_PANEL__; } catch (e) { window.__XQ_PANEL__ = null; }
+      const s = document.createElement("script");
+      s.src = "xq_panel.js?re=" + Date.now();
+      s.onload = function () { s.remove(); };
+      document.documentElement.appendChild(s);
+      return;
+    }
+    // 面板在但按钮失效（绑定丢了）：重新绑一次关键按钮
+    const nowBtn = document.getElementById("__xq_now");
+    if (nowBtn && !nowBtn.onclick) {
+      nowBtn.onclick = function () {
+        const p = window.__XQ_PANEL__;
+        if (!p) return;
+        p.lastFen = "";
+        p.busy = false;
+        p.pendingAgain = false;
+        if (p.abortCurrent) { try { p.abortCurrent.abort(); } catch (e) {} }
+        p.abortCurrent = null;
+        location.reload();
+      };
+    }
+  }
+  setInterval(selfHeal, 2000);
 })();
