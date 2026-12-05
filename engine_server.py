@@ -14,6 +14,7 @@ import threading
 import time
 
 import config
+import fen_repair
 
 GLYPH = {"r": "車", "n": "馬", "b": "象", "a": "士", "k": "將", "c": "砲", "p": "卒",
          "R": "俥", "N": "傌", "B": "相", "A": "仕", "K": "帥", "C": "炮", "P": "兵"}
@@ -102,6 +103,7 @@ class Engine:
 
     def analyse(self, fen, movetime=None):
         movetime = movetime or config.MOVETIME
+        fen = fen_repair.repair(fen)[0]
         with self.lock:
             self._take()
             self._send("position fen " + fen)
@@ -113,6 +115,7 @@ class Engine:
         movetime = movetime or config.MOVETIME
         min_depth = min_depth if min_depth is not None else config.MIN_DEPTH
 
+        fen = fen_repair.repair(fen)[0]
         with self.lock:
             self._take()
             self._send("position fen " + fen)
