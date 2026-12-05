@@ -63,6 +63,10 @@ python setup_engine.py
 
 ### 4. 运行
 
+**双击 start.bat**（最简单）
+
+或者在命令行：
+
 ```powershell
 python run.py
 ```
@@ -70,6 +74,8 @@ python run.py
 第一次会让你指定游戏目录（找 `FemdomChess.exe` 那一层），记住后下次不用再输。
 
 然后浏览器自动打开 `http://127.0.0.1:8777/`。
+
+> start.bat 故意只写 ASCII —— 中文批处理在 cmd 下会因为代码页问题被拆成乱码命令。别去"美化"它。
 
 ---
 
