@@ -977,17 +977,14 @@
         clearHl();
       }
 
+      // 局面「不完全合法」不等于不能分析。
+      // 残局、被将军、她作弊后的状态都可能让 invariant 报 false，
+      // 但引擎照样能给出有用的着法 —— 所以只提示，不阻断。
       if (info.notes.length) {
-        showAlert("⚠ " + info.notes.join("；"));
-        if (stateEl) stateEl.textContent = "局面异常";
-        const rl = pieces.filter((p) => p.side === "red").length;
-        const bl = pieces.filter((p) => p.side === "black").length;
-        byId("__xq_mat").textContent = mat.red + " : " + mat.black;
-        byId("__xq_cnt").textContent = pieces.length + "（你 " + rl + " / 她 " + bl + "）";
-        st.lastFen = fen; st.lastPieces = pieces; st.lastMaterial = mat;
-        return;
+        showAlert("⚠ " + info.notes.join("；") + " · 仍在分析");
+      } else {
+        showAlert("");
       }
-      showAlert("");
 
       // 子数突变（她删你子 / 复活自己的子）——这是游戏的真实作弊手段
       const cntNotes = countChanged(st.lastPieces, pieces);
